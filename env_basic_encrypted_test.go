@@ -31,9 +31,9 @@ type BasicEncryptedEnv struct {
 }
 
 func NewBasicEncryptedEnv(t *testing.T, dir *nst.TestDir) *BasicEncryptedEnv {
-	akp, err := nkeys.CreateAccount()
+	akp, err := nkeys.CreateAccount(nkeys.AlgEd25519)
 	require.NoError(t, err)
-	xkey, err := nkeys.CreateCurveKeys()
+	xkey, err := nkeys.CreateCurveKeys(nkeys.AlgX25519)
 	require.NoError(t, err)
 	return &BasicEncryptedEnv{
 		t:    t,

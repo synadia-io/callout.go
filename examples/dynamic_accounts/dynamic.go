@@ -122,7 +122,7 @@ func main() {
 	// this creates a new account named as specified returning
 	// the key used to sign users
 	createAccount := func(name string) (nkeys.KeyPair, error) {
-		kp, err := nkeys.CreateAccount()
+		kp, err := nkeys.CreateAccount(nkeys.AlgEd25519)
 		if err != nil {
 			return nil, err
 		}

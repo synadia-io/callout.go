@@ -42,11 +42,13 @@ type DelegatedEnv struct {
 func NewDelegatedEnv(t *testing.T, dir *nst.TestDir) *DelegatedEnv {
 	// NscProvider shouldn't be used in production (should use the KvProvider) or
 	// simply use Keys.
-	auth, err := authb.NewAuth(
+	auth, err := authb.NewAuthWithOptions(
 		nsc.NewNscProvider(
 			fmt.Sprintf("%s/nsc/stores", dir),
 			fmt.Sprintf("%s/nsc/keys", dir),
 		),
+		// the operator is Ed25519; the accounts, signing keys and users follow it
+		&authb.Options{Algorithm: new(nkeys.AlgEd25519)},
 	)
 	require.NoError(t, err)
 	return &DelegatedEnv{

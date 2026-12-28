@@ -30,7 +30,7 @@ type BasicAccountEnv struct {
 }
 
 func NewBasicAccountEnv(t *testing.T, dir *nst.TestDir) *BasicAccountEnv {
-	akp, err := nkeys.CreateAccount()
+	akp, err := nkeys.CreateAccount(nkeys.AlgEd25519)
 	require.NoError(t, err)
 	return &BasicAccountEnv{
 		t:   t,

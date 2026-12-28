@@ -26,10 +26,10 @@ import (
 )
 
 func Benchmark_EncodeJwts(b *testing.B) {
-	akp, err := nkeys.CreateAccount()
+	akp, err := nkeys.CreateAccount(nkeys.AlgEd25519)
 	require.NoError(b, err)
 
-	ukp, err := nkeys.CreateUser()
+	ukp, err := nkeys.CreateUser(nkeys.AlgEd25519)
 	require.NoError(b, err)
 
 	upk, err := ukp.PublicKey()
@@ -49,10 +49,10 @@ func Benchmark_EncodeJwts(b *testing.B) {
 }
 
 func Benchmark_ParallelEncodeJwts(b *testing.B) {
-	akp, err := nkeys.CreateAccount()
+	akp, err := nkeys.CreateAccount(nkeys.AlgEd25519)
 	require.NoError(b, err)
 
-	ukp, err := nkeys.CreateUser()
+	ukp, err := nkeys.CreateUser(nkeys.AlgEd25519)
 	require.NoError(b, err)
 
 	upk, err := ukp.PublicKey()
@@ -76,17 +76,17 @@ func Benchmark_ParallelEncodeJwts(b *testing.B) {
 
 func Benchmark_ServiceHandler(b *testing.B) {
 	// create some keys
-	skp, err := nkeys.CreateServer()
+	skp, err := nkeys.CreateServer(nkeys.AlgEd25519)
 	require.NoError(b, err)
 	spk, err := skp.PublicKey()
 	require.NoError(b, err)
 
-	ukp, err := nkeys.CreateUser()
+	ukp, err := nkeys.CreateUser(nkeys.AlgEd25519)
 	require.NoError(b, err)
 	upk, err := ukp.PublicKey()
 	require.NoError(b, err)
 
-	akp, err := nkeys.CreateAccount()
+	akp, err := nkeys.CreateAccount(nkeys.AlgEd25519)
 	require.NoError(b, err)
 
 	authorizer := func(req *jwt.AuthorizationRequest) (string, error) {
@@ -125,17 +125,17 @@ func Benchmark_ServiceHandler(b *testing.B) {
 
 func Benchmark_ParallelServiceHandler(b *testing.B) {
 	// create some keys
-	skp, err := nkeys.CreateServer()
+	skp, err := nkeys.CreateServer(nkeys.AlgEd25519)
 	require.NoError(b, err)
 	spk, err := skp.PublicKey()
 	require.NoError(b, err)
 
-	ukp, err := nkeys.CreateUser()
+	ukp, err := nkeys.CreateUser(nkeys.AlgEd25519)
 	require.NoError(b, err)
 	upk, err := ukp.PublicKey()
 	require.NoError(b, err)
 
-	akp, err := nkeys.CreateAccount()
+	akp, err := nkeys.CreateAccount(nkeys.AlgEd25519)
 	require.NoError(b, err)
 
 	authorizer := func(req *jwt.AuthorizationRequest) (string, error) {
