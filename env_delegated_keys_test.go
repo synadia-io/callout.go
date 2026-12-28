@@ -54,11 +54,7 @@ func NewDelegatedKeysEnv(t *testing.T, dir *nst.TestDir) *DelegatedKeysEnv {
 			fmt.Sprintf("%s/nsc/keys", dir),
 		), &authb.Options{
 			KeysFn: func(p nkeys.PrefixByte) (*authb.Key, error) {
-				kp, err := nkeys.CreatePair(p)
-				if err != nil {
-					return nil, err
-				}
-				key, err := authb.KeyFromNkey(kp, p)
+				key, err := authb.KeyForWithAlg(p, nkeys.AlgEd25519)
 				if err != nil {
 					return nil, err
 				}

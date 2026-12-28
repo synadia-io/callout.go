@@ -120,7 +120,7 @@ func (s *CalloutSuite) TestEncryptionMismatch() {
 
 	// require AuthorizeFn min
 	var lastErr error
-	kp, _ := nkeys.CreateCurveKeys()
+	kp, _ := nkeys.CreateCurveKeys(nkeys.AlgX25519)
 	opts := []Option{
 		Authorizer(authorizer),
 		ErrCallback(func(err error) {
@@ -162,7 +162,7 @@ func (s *CalloutSuite) TestAuthorizerIsRequired() {
 func (s *CalloutSuite) TestSignerOrKeys() {
 	service := s.getServiceConn()
 	defer service.Close()
-	akp, _ := nkeys.CreateAccount()
+	akp, _ := nkeys.CreateAccount(nkeys.AlgEd25519)
 
 	_, err := NewAuthorizationService(service,
 		Authorizer(func(req *jwt.AuthorizationRequest) (string, error) {
@@ -180,7 +180,7 @@ func (s *CalloutSuite) TestSignerOrKeys() {
 func (s *CalloutSuite) TestResponseSignerMustBeSeed() {
 	service := s.getServiceConn()
 	defer service.Close()
-	akp, _ := nkeys.CreateAccount()
+	akp, _ := nkeys.CreateAccount(nkeys.AlgEd25519)
 	pk, _ := akp.PublicKey()
 	pub, _ := nkeys.FromPublicKey(pk)
 
@@ -198,7 +198,7 @@ func (s *CalloutSuite) TestResponseSignerMustBeSeed() {
 func (s *CalloutSuite) TestResponseSignerMustBeAccount() {
 	service := s.getServiceConn()
 	defer service.Close()
-	ukp, _ := nkeys.CreateUser()
+	ukp, _ := nkeys.CreateUser(nkeys.AlgEd25519)
 
 	_, err := NewAuthorizationService(service,
 		Authorizer(func(req *jwt.AuthorizationRequest) (string, error) {
@@ -214,9 +214,9 @@ func (s *CalloutSuite) TestResponseSignerMustBeAccount() {
 func (s *CalloutSuite) RestResponseSignerIssuerMustBeAccount() {
 	service := s.getServiceConn()
 	defer service.Close()
-	akp, _ := nkeys.CreateAccount()
+	akp, _ := nkeys.CreateAccount(nkeys.AlgEd25519)
 
-	ukp, _ := nkeys.CreateUser()
+	ukp, _ := nkeys.CreateUser(nkeys.AlgEd25519)
 	pk, _ := ukp.PublicKey()
 
 	_, err := NewAuthorizationService(service,
@@ -232,9 +232,9 @@ func (s *CalloutSuite) RestResponseSignerIssuerMustBeAccount() {
 func (s *CalloutSuite) TestResponseSignerIssuerCouldBeSeed() {
 	service := s.getServiceConn()
 	defer service.Close()
-	akp, _ := nkeys.CreateAccount()
+	akp, _ := nkeys.CreateAccount(nkeys.AlgEd25519)
 
-	sk, _ := nkeys.CreateAccount()
+	sk, _ := nkeys.CreateAccount(nkeys.AlgEd25519)
 	sks, _ := sk.Seed()
 
 	_, err := NewAuthorizationService(service,
@@ -250,9 +250,9 @@ func (s *CalloutSuite) TestResponseSignerIssuerCouldBeSeed() {
 func (s *CalloutSuite) TestResponseSignerIssuer() {
 	service := s.getServiceConn()
 	defer service.Close()
-	akp, _ := nkeys.CreateAccount()
+	akp, _ := nkeys.CreateAccount(nkeys.AlgEd25519)
 
-	sk, _ := nkeys.CreateAccount()
+	sk, _ := nkeys.CreateAccount(nkeys.AlgEd25519)
 	pk, _ := sk.PublicKey()
 
 	_, err := NewAuthorizationService(service,
@@ -268,8 +268,8 @@ func (s *CalloutSuite) TestResponseSignerIssuer() {
 func (s *CalloutSuite) TestResponseSignerIssuerBadType() {
 	service := s.getServiceConn()
 	defer service.Close()
-	akp, _ := nkeys.CreateAccount()
-	ukp, _ := nkeys.CreateUser()
+	akp, _ := nkeys.CreateAccount(nkeys.AlgEd25519)
+	ukp, _ := nkeys.CreateUser(nkeys.AlgEd25519)
 	upk, _ := ukp.PublicKey()
 
 	_, err := NewAuthorizationService(service,
@@ -286,7 +286,7 @@ func (s *CalloutSuite) TestResponseSignerIssuerBadType() {
 func (s *CalloutSuite) TestEncryptKey() {
 	service := s.getServiceConn()
 	defer service.Close()
-	akp, _ := nkeys.CreateAccount()
+	akp, _ := nkeys.CreateAccount(nkeys.AlgEd25519)
 
 	_, err := NewAuthorizationService(service,
 		Authorizer(func(req *jwt.AuthorizationRequest) (string, error) {
@@ -303,7 +303,7 @@ func (s *CalloutSuite) TestEncryptKey() {
 func (s *CalloutSuite) TestEncryptKeyMustBeSeed() {
 	service := s.getServiceConn()
 	defer service.Close()
-	akp, _ := nkeys.CreateCurveKeys()
+	akp, _ := nkeys.CreateCurveKeys(nkeys.AlgX25519)
 	pk, _ := akp.PublicKey()
 	pub, _ := nkeys.FromPublicKey(pk)
 
@@ -413,7 +413,7 @@ func (s *CalloutSuite) TestBadGenerate() {
 	authorizer := func(req *jwt.AuthorizationRequest) (string, error) {
 		if req.ConnectOptions.Username == "bad generate" {
 			// this is generating a wrong JWT (account instead of user)
-			kp, err := nkeys.CreateAccount()
+			kp, err := nkeys.CreateAccount(nkeys.AlgEd25519)
 			s.NoError(err)
 			id, err := kp.PublicKey()
 			s.NoError(err)
@@ -560,21 +560,21 @@ func (s *CalloutSuite) TestBadEncryption() {
 	s.Error(lastErr)
 	errors.Is(lastErr, errors.New("bad request: error decoding auth request"))
 
-	akp, err := nkeys.CreateAccount()
+	akp, err := nkeys.CreateAccount(nkeys.AlgEd25519)
 	s.NoError(err)
 	aid, err := akp.PublicKey()
 	s.NoError(err)
-	ukp, err := nkeys.CreateUser()
+	ukp, err := nkeys.CreateUser(nkeys.AlgEd25519)
 	s.NoError(err)
 	id, err := ukp.PublicKey()
 	s.NoError(err)
-	skp, err := nkeys.CreateServer()
+	skp, err := nkeys.CreateServer(nkeys.AlgEd25519)
 	s.NoError(err)
 	sid, err := skp.PublicKey()
 	s.NoError(err)
 
 	// different issuer
-	skp2, err := nkeys.CreateServer()
+	skp2, err := nkeys.CreateServer(nkeys.AlgEd25519)
 	s.NoError(err)
 	sid2, err := skp2.PublicKey()
 	s.NoError(err)
