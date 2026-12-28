@@ -18,6 +18,7 @@ import (
 	"errors"
 	"strings"
 
+	"github.com/nats-io/jwt/v2"
 	natsserver "github.com/nats-io/nats-server/v2/server"
 	"github.com/nats-io/nkeys"
 )
@@ -126,6 +127,17 @@ func ResponseSignerIssuer(pub string) Option {
 			return errors.Join(errors.New("account public key required"), ErrBadCalloutOption)
 		}
 		o.ResponseSignerIssuer = pub
+		return nil
+	}
+}
+
+// IssuerKeyResolver sets a resolver for the full public key of the issuer of
+// user JWTs returned by the Authorizer. The InvalidUser check needs it to
+// verify post-quantum (ML-DSA) JWTs, which carry only their issuer's ID;
+// Ed25519 JWTs, and JWTs signed by the ResponseSignerKey, verify without it.
+func IssuerKeyResolver(r jwt.KeyResolver) Option {
+	return func(o *Options) error {
+		o.IssuerKeyResolver = r
 		return nil
 	}
 }
