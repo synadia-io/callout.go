@@ -33,13 +33,17 @@ type DelegatedEnv struct {
 	dir         *nst.TestDir
 	auth        authb.Auth
 	aSigningKey string
+	profile     keyProfile
 
 	sentinelCreds string
 	serviceCreds  string
 	cSigningKey   string
 }
 
-func NewDelegatedEnv(t *testing.T, dir *nst.TestDir) *DelegatedEnv {
+// NewDelegatedEnv builds its entities with the profile's algorithm: the
+// operator is created with it and the accounts, signing keys and users follow
+// their parent
+func NewDelegatedEnv(t *testing.T, dir *nst.TestDir, p keyProfile) *DelegatedEnv {
 	// NscProvider shouldn't be used in production (should use the KvProvider) or
 	// simply use Keys.
 	auth, err := authb.NewAuthWithOptions(
@@ -47,20 +51,21 @@ func NewDelegatedEnv(t *testing.T, dir *nst.TestDir) *DelegatedEnv {
 			fmt.Sprintf("%s/nsc/stores", dir),
 			fmt.Sprintf("%s/nsc/keys", dir),
 		),
-		// the operator is Ed25519; the accounts, signing keys and users follow it
-		&authb.Options{Algorithm: new(nkeys.AlgEd25519)},
+		&authb.Options{Algorithm: &p.alg},
 	)
 	require.NoError(t, err)
 	return &DelegatedEnv{
-		t:    t,
-		dir:  dir,
-		auth: auth,
+		t:       t,
+		dir:     dir,
+		auth:    auth,
+		profile: p,
 	}
 }
 
 func (bc *DelegatedEnv) GetServerConf() []byte {
 	o, err := bc.auth.Operators().Add("O")
 	require.NoError(bc.t, err)
+	require.Equal(bc.t, bc.profile.alg, nkeys.Algorithm(o.Subject()))
 
 	sys, err := o.Accounts().Add("SYS")
 	require.NoError(bc.t, err)
@@ -71,6 +76,8 @@ func (bc *DelegatedEnv) GetServerConf() []byte {
 	require.NoError(bc.t, err)
 	bc.aSigningKey, err = a.ScopedSigningKeys().Add()
 	require.NoError(bc.t, err)
+	// the key callout issues users with follows the profile
+	require.Equal(bc.t, bc.profile.alg, nkeys.Algorithm(bc.aSigningKey))
 
 	// this is the auth callout account
 	c, err := o.Accounts().Add("C")
@@ -155,5 +162,5 @@ func (bc *DelegatedEnv) ServiceOpts() []Option {
 	responseSignerFn := func(claims *jwt.AuthorizationResponseClaims) (string, error) {
 		return c.IssueAuthorizationResponse(claims, bc.cSigningKey)
 	}
-	return []Option{ResponseSigner(responseSignerFn)}
+	return []Option{ResponseSigner(responseSignerFn), IssuerKeyResolver(accountKeyResolver(bc.t, bc.GetAccount("A")))}
 }
