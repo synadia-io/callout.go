@@ -371,6 +371,16 @@ func (c *AuthorizationService) decode(
 		)
 		return isEncrypted, nil, wErr
 	}
+	// the server sends its xkey in the header, to open the request, and in the
+	// signed request; they must be the same key, so that the request was
+	// encrypted by the server that signed it
+	if c.opts.EncryptionKey != nil && serverKey != arc.Server.XKey {
+		wErr := errors.Join(
+			errors.New("bad request: server xkey header doesn't match the signed request"),
+			ErrAbortRequest,
+		)
+		return isEncrypted, nil, wErr
+	}
 
 	return isEncrypted, &arc.AuthorizationRequest, nil
 }
