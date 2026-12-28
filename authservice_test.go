@@ -70,9 +70,14 @@ func TestBasicEncryptedEnv(t *testing.T) {
 }
 
 func TestDelegatedEnv(t *testing.T) {
-	cs := NewCalloutSuite(t)
-	cs.env = NewDelegatedEnv(t, cs.dir)
-	suite.Run(t, cs)
+	for _, p := range keyProfiles {
+		t.Run(p.name, func(t *testing.T) {
+			requireProfile(t, p)
+			cs := NewCalloutSuite(t)
+			cs.env = NewDelegatedEnv(t, cs.dir, p)
+			suite.Run(t, cs)
+		})
+	}
 }
 
 func TestDelegatedKeysEnv(t *testing.T) {
