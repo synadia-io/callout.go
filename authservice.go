@@ -69,11 +69,6 @@ var (
 	// ErrWorkerChannelFull indicates the async worker channel is at capacity
 	// and the request was dropped.
 	ErrWorkerChannelFull = errors.New("async worker channel full")
-	// ErrUnverifiedUser is reported to InvalidUser, with the validation
-	// errors, when a user JWT's signature could not be verified because the
-	// full public key of its post-quantum issuer is unknown (see
-	// IssuerKeyResolver).
-	ErrUnverifiedUser = errors.New("user jwt signature not verified: issuer public key unknown")
 )
 
 const (
@@ -124,9 +119,6 @@ type Options struct {
 	// InvalidUser when set user JWTs are validated if error notified via the
 	// callback
 	InvalidUser InvalidUserCallbackFn
-	// IssuerKeyResolver looks up the full public key of a user JWT's issuer,
-	// which the InvalidUser check needs to verify post-quantum (ML-DSA) JWTs.
-	IssuerKeyResolver jwt.KeyResolver
 	// ErrCallback is an optional callback invoked whenever AuthorizerFn
 	// returns an error, useful for handling test errors.
 	ErrCallback ErrCallbackFn
@@ -378,62 +370,20 @@ func (c *AuthorizationService) decode(
 	return isEncrypted, &arc.AuthorizationRequest, nil
 }
 
-// validateUser decodes a user JWT, verifies its signature and validates its
-// claims. A post-quantum (ML-DSA) JWT carries only its issuer's ID, so its
-// signature is verified with the full public key from the IssuerKeyResolver
-// option or the response signer key. When neither knows the issuer, the claims
-// are still validated: validation errors are returned joined with
-// ErrUnverifiedUser, and a JWT without them is only logged.
+// validateUser decodes a user JWT and validates its claims. The signature is
+// not verified: the service signed the JWT itself, and the server verifies it.
 func (c *AuthorizationService) validateUser(user string) error {
-	claims, err := jwt.DecodeWithResolver(user, c.issuerKey)
-	if errors.Is(err, jwt.ErrIssuerKeyRequired) {
-		ut, perr := jwt.ParseUnverified(user)
-		if perr != nil {
-			return perr
-		}
-		claims = ut.UnverifiedClaims()
-		err = ErrUnverifiedUser
-	} else if err != nil {
+	ut, err := jwt.ParseUnverified(user)
+	if err != nil {
 		return err
 	}
-	uc, ok := claims.(*jwt.UserClaims)
+	uc, ok := ut.UnverifiedClaims().(*jwt.UserClaims)
 	if !ok {
 		return errors.New("not user claim")
 	}
 	vr := &jwt.ValidationResults{}
 	uc.Validate(vr)
-	if errs := vr.Errors(); len(errs) > 0 {
-		if err != nil {
-			errs = append([]error{err}, errs...)
-		}
-		return errors.Join(errs...)
-	}
-	if err != nil {
-		c.opts.Logger.Debugf("%v", err)
-	}
-	return nil
-}
-
-// issuerKey resolves the full public key of a user JWT issuer for
-// validateUser: an Ed25519 issuer ID is its public key; a post-quantum one is
-// looked up with the IssuerKeyResolver option, then the response signer key
-func (c *AuthorizationService) issuerKey(issuerID string) (string, bool) {
-	if !nkeys.Algorithm(issuerID).IsPostQuantum() {
-		return issuerID, true
-	}
-	if c.opts.IssuerKeyResolver != nil {
-		if pub, ok := c.opts.IssuerKeyResolver(issuerID); ok {
-			return pub, true
-		}
-	}
-	if c.opts.ResponseSignerKey != nil {
-		if id, err := c.opts.ResponseSignerKey.ID(); err == nil && id == issuerID {
-			if pub, err := c.opts.ResponseSignerKey.PublicKey(); err == nil {
-				return pub, true
-			}
-		}
-	}
-	return "", false
+	return errors.Join(vr.Errors()...)
 }
 
 // sendResponse handles encoding, signing, encryption, and transmission of the

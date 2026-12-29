@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"errors"
 	"flag"
 	"fmt"
@@ -16,7 +15,8 @@ import (
 	"github.com/synadia-io/callout.go"
 )
 
-func loadAndParseKeys(fp string) (nkeys.KeyPair, error) {
+// loadKey reads a seed (Ed25519 or ML-DSA) of the given kind
+func loadKey(fp string, kind nkeys.PrefixByte) (nkeys.KeyPair, error) {
 	if fp == "" {
 		return nil, errors.New("key file required")
 	}
@@ -24,12 +24,13 @@ func loadAndParseKeys(fp string) (nkeys.KeyPair, error) {
 	if err != nil {
 		return nil, fmt.Errorf("error reading key file: %w", err)
 	}
-	if !bytes.HasPrefix(seed, []byte{'S', 'A'}) {
-		return nil, fmt.Errorf("key must be an account private key")
-	}
 	kp, err := nkeys.FromSeed(seed)
+	clear(seed)
 	if err != nil {
 		return nil, fmt.Errorf("error parsing key: %w", err)
+	}
+	if err := nkeys.CompatibleKeyPair(kp, kind); err != nil {
+		return nil, fmt.Errorf("key must be an %s private key", kind)
 	}
 	return kp, nil
 }
@@ -49,13 +50,13 @@ func main() {
 	flag.StringVar(&issuerKeyFp, "issuer", "", "key for signing users")
 	flag.Parse()
 
-	cKP, err := loadAndParseKeys(calloutKeyFp)
+	cKP, err := loadKey(calloutKeyFp, nkeys.PrefixByteAccount)
 	if err != nil {
 		panic(fmt.Errorf("error loading callout issuer: %w", err))
 	}
-	aKP, err := loadAndParseKeys(issuerKeyFp)
+	aKP, err := loadKey(issuerKeyFp, nkeys.PrefixByteAccount)
 	if err != nil {
-		panic(fmt.Errorf("error loading callout issuer: %w", err))
+		panic(fmt.Errorf("error loading issuer: %w", err))
 	}
 
 	// the authorizer function

@@ -196,6 +196,5 @@ func (bc *DelegatedKeysEnv) ServiceOpts() []Option {
 	return []Option{
 		ResponseSignerKey(skp.Pair),
 		ResponseSignerIssuer(c.Subject()),
-		IssuerKeyResolver(accountKeyResolver(bc.t, bc.GetAccount("A"))),
 	}
 }

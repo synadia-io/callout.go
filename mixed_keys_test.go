@@ -120,7 +120,6 @@ func testMixedSigningKeys(t *testing.T, ap keyProfile) {
 	// the user names the profile of the signing key its jwt is issued with
 	var mu sync.Mutex
 	var invalid []error
-	logger := nst.NewCaptureLogger()
 	authorizer := func(req *jwt.AuthorizationRequest) (string, error) {
 		key, ok := signingKeys[req.ConnectOptions.Username]
 		if !ok {
@@ -144,13 +143,12 @@ func testMixedSigningKeys(t *testing.T, ap keyProfile) {
 		Authorizer(authorizer),
 		ResponseSignerKey(responseKey.Pair),
 		ResponseSignerIssuer(c.Subject()),
-		IssuerKeyResolver(accountKeyResolver(t, a)),
 		InvalidUser(func(_ string, err error) {
 			mu.Lock()
 			invalid = append(invalid, err)
 			mu.Unlock()
 		}),
-		Logger(logger),
+		Logger(nst.NewNilLogger()),
 	)
 	require.NoError(t, err)
 	defer func() { _ = svc.Stop() }()
@@ -163,10 +161,8 @@ func testMixedSigningKeys(t *testing.T, ap keyProfile) {
 		nc.Close()
 	}
 
-	// both users' jwts were valid, and verified: an unverified one is only
-	// logged
+	// both users' jwts were valid
 	mu.Lock()
 	defer mu.Unlock()
 	require.Empty(t, invalid)
-	require.NotContains(t, logger.Messages(), ErrUnverifiedUser.Error())
 }

@@ -17,11 +17,8 @@ import (
 	"testing"
 
 	"github.com/aricart/nst.go"
-	"github.com/nats-io/jwt/v2"
 	"github.com/nats-io/nkeys"
-	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
-	authb "github.com/synadia-io/jwt-auth-builder.go"
 )
 
 // keyProfile selects the key algorithms an environment builds its entities
@@ -48,16 +45,4 @@ func runProfiles[E CalloutEnv](t *testing.T, newEnv func(testing.TB, *nst.TestDi
 			suite.Run(t, cs)
 		})
 	}
-}
-
-// accountKeyResolver resolves the full public keys of an account's signing
-// keys, which its jwt lists in full, so that callout can verify post-quantum
-// user jwts they issue
-func accountKeyResolver(t testing.TB, a authb.Account) jwt.KeyResolver {
-	t.Helper()
-	ut, err := jwt.ParseUnverified(a.JWT())
-	require.NoError(t, err)
-	ac, ok := ut.UnverifiedClaims().(*jwt.AccountClaims)
-	require.True(t, ok)
-	return ac.ResolveKey
 }
