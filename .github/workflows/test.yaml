@@ -18,13 +18,8 @@ jobs:
         with:
           fetch-depth: 1
 
-      - name: Install Task
-        uses: arduino/setup-task@v2
-        with:
-          version: 3.x
-
       - name: Install nats-server
-        uses: aricart/install-binary@v1.0.0
+        uses: aricart/install-binary@v2.0.0
         with:
           repo: nats-io/nats-server
           name: nats-server
@@ -38,7 +33,8 @@ jobs:
 
       - name: Tests
         run: |
-          task test
+          go test -coverpkg=./... -coverprofile=./coverage.out.tmp ./...
+          grep -v "callout.go/examples/" coverage.out.tmp > coverage.out
 
       - name: Upload coverage
         uses: coverallsapp/github-action@v2
