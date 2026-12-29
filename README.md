@@ -84,8 +84,11 @@ authorization:{
         # in this type of configuration, the issuer for jwt.UserClaims
         # as well as the jwt.AuthorizationResponseClaim must be signed
         # with the private Account key matching the public key listed
-        # as the issuer
-        issuer: AAB35RZ7HJSICG7D4IGPYO3CTQPWWGULJXZYD45QAWUKTXJYDI6EO7MV
+        # as the issuer. this is an ML-DSA (post-quantum) public key,
+        # abbreviated here: the full key is about 2100 characters. an
+        # Ed25519 key works the same way. see examples/basic for a
+        # generated configuration
+        issuer: APQ2AEG6NNFG...
     }
 }
 ```
@@ -99,8 +102,8 @@ above. You can examine the source in this project to see the nuances.
 If you are using the callout library, the process is greatly simplified:
 
 ```go
-// parse the private key
-akp, _ := nkeys.FromSeed([]byte("SAAHZHKC43PG6B6EP3LZ7HB3HB3JD25GSJRV5LFZE2A6XFT57SDFRSEI4E"))
+// parse the private key (the seed of the issuer above, abbreviated)
+akp, _ := nkeys.FromSeed([]byte("SAPQ2AHKTP7B..."))
 
 // a function that creates the users
 authorizer := func(req *jwt.AuthorizationRequest) (string, error) {
@@ -123,7 +126,7 @@ nc, _ := nats.Connect("nats://127.0.0.1", nats.UserInfo("auth", "pwd"))
 
 // configure the authorization service with the connection, the function that 
 // generates users, and the key to use to issue the jwt.AuthorizationResponseClaims
-svc, err := NewAuthorizationService(serviceConn, Authorizer(authorizer), ResponseSignerKey(akp))
+svc, err := NewAuthorizationService(nc, Authorizer(authorizer), ResponseSignerKey(akp))
 // done!
 ```
 
@@ -142,12 +145,14 @@ authorization:{
     ]
     auth_callout:{
         auth_users:[auth]
-        issuer: AAB35RZ7HJSICG7D4IGPYO3CTQPWWGULJXZYD45QAWUKTXJYDI6EO7MV
+        issuer: APQ2AEG6NNFG...
         # Specifying the public curve key, the server will send authorization
         # requests encrypted so that the public key specified can read them.
         # Likewise the server will expect the response to be encrypted on the
-        # public key it specifies in the request.
-        xkey: XBCW4J63ZDLH54GKXJLBJQOWXEWPIYXY23HBMWL5LX6U24FW3C6U2UUL
+        # public key it specifies in the request. this is an X-Wing
+        # (post-quantum) public key, abbreviated here: the full key is about
+        # 4000 characters. an X25519 key works the same way
+        xkey: XPQWAF4YAFK6...
     }
 }
 ```
@@ -156,8 +161,9 @@ On the callout side, the only additional requirement is to specify the option
 `EncryptionKey`:
 
 ```go
-xkey, _ := nkeys.CreateCurveKeys()
-svc, err := NewAuthorizationService(serviceConn,
+// the seed of the xkey above, abbreviated
+xkey, _ := nkeys.FromSeed([]byte("SXPQWABUC7P4..."))
+svc, err := NewAuthorizationService(nc,
     Authorizer(authorizer), ResponseSignerKey(akp), EncryptionKey(xkey))
 ```
 
@@ -165,12 +171,59 @@ The library will ensure that both the server and service are using encryption,
 and that the keys assets from the request are encrypted by the sending server,
 and will encrypt the AuthorizationResponse.
 
+A complete, runnable version of this configuration and service is in
+[examples/basic](examples/basic/README.md).
+
+### Post-Quantum Keys
+
+nats-server 2.15.4 and later accept post-quantum keys: ML-DSA (`ML-DSA-44`,
+`ML-DSA-65`, `ML-DSA-87`) for signing, and X-Wing for encryption. The samples
+above use them; Ed25519 and X25519 keys work the same way. The options to know
+about:
+
+- `ResponseSignerIssuer` names the account that a signing key signs for. A
+  post-quantum account's ID is not its public key: pass the ID (the account's
+  `sub`).
+
+Accounts and signing keys can mix algorithms, for example an Ed25519 account
+with ML-DSA signing keys under a post-quantum operator, so existing callout
+services keep working while an account moves to post-quantum keys.
+
+### Checking User JWTs
+
+With the `InvalidUser` option set, the library checks the claims of each user
+JWT your authorizer returns, and calls your function with the JWT and the
+errors when they are invalid. The user is still sent to the server, which
+rejects it. The signature is not checked: the server verifies it. To check
+that a user is signed with the key you expect, do it in your authorizer, where
+the key is:
+
+```go
+authorizer := func(req *jwt.AuthorizationRequest) (string, error) {
+    uc := jwt.NewUserClaims(req.UserNkey)
+    // ...
+    if id, _ := kp.ID(); id != expectedID {
+        return "", errors.New("unexpected signing key")
+    }
+    return uc.Encode(kp)
+}
+svc, err := NewAuthorizationService(nc, Authorizer(authorizer),
+    ResponseSignerKey(akp),
+    InvalidUser(func(jwt string, err error) {
+        log.Printf("invalid user jwt: %v", err)
+    }))
+```
+
 ### Delegated Authentication
 
 Delegated Authentication increases the complixity a bit more. When using
 
 A more complicated example using
 [delegated authentication can be found here](examples/delegated/README.md).
+
+The examples use post-quantum keys by default. For nats-server, nsc and nkeys
+versions without post-quantum support, see the
+[v0.2.4 examples](https://github.com/synadia-io/callout.go/tree/v0.2.4/examples).
 
 ### WebSocket
 

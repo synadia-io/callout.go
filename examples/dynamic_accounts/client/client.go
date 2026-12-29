@@ -13,7 +13,7 @@ func getConnectionOptions(fp string) ([]nats.Option, error) {
 	if fp == "" {
 		return nil, errors.New("creds file required")
 	}
-	return []nats.Option{}, nil
+	return []nats.Option{nats.UserCredentials(fp)}, nil
 }
 
 func main() {
@@ -27,11 +27,10 @@ func main() {
 
 	// connect
 	opts, err := getConnectionOptions(credsFp)
-
-	opts = append(opts, nats.Token(accountName))
 	if err != nil {
 		panic(err)
 	}
+	opts = append(opts, nats.Token(accountName))
 	nc, err := nats.Connect("nats://localhost:4222", opts...)
 	if err != nil {
 		panic(err)

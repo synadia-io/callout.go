@@ -162,5 +162,5 @@ func (bc *DelegatedEnv) ServiceOpts() []Option {
 	responseSignerFn := func(claims *jwt.AuthorizationResponseClaims) (string, error) {
 		return c.IssueAuthorizationResponse(claims, bc.cSigningKey)
 	}
-	return []Option{ResponseSigner(responseSignerFn), IssuerKeyResolver(accountKeyResolver(bc.t, bc.GetAccount("A")))}
+	return []Option{ResponseSigner(responseSignerFn)}
 }

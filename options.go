@@ -16,7 +16,6 @@ package callout
 import (
 	"errors"
 
-	"github.com/nats-io/jwt/v2"
 	natsserver "github.com/nats-io/nats-server/v2/server"
 	"github.com/nats-io/nkeys"
 )
@@ -149,19 +148,9 @@ func accountID(key string) (string, error) {
 	return id, nil
 }
 
-// IssuerKeyResolver sets a resolver for the full public key of the issuer of
-// user JWTs returned by the Authorizer. The InvalidUser check needs it to
-// verify post-quantum (ML-DSA) JWTs, which carry only their issuer's ID;
-// Ed25519 JWTs, and JWTs signed by the ResponseSignerKey, verify without it.
-func IssuerKeyResolver(r jwt.KeyResolver) Option {
-	return func(o *Options) error {
-		o.IssuerKeyResolver = r
-		return nil
-	}
-}
-
 // InvalidUser configures a callback function invoked when a user JWT validation
-// fails, passing the JWT and error details.
+// fails, passing the JWT and error details. Only the claims are validated: the
+// signature is verified by the server.
 func InvalidUser(cb InvalidUserCallbackFn) Option {
 	return func(o *Options) error {
 		o.InvalidUser = cb

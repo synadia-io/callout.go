@@ -3,7 +3,7 @@
 ### What do we do here
 * This example runs NATS in decentralized authentication (aka operator mode)
 * `generate.sh` create a NATS operator, config files, accounts and user and configures the auth callout
-* Account C is configured to receive auth callout calls which are processed by the the callout service in `delegated_example.go`
+* Account C is configured to receive auth callout calls which are processed by the callout service in `dynamic.go`
 * Client.go  receives an `-account-name B` and passes it to the connection in the `token` field
 * The auth callout service
     * Checks if the login token is present on the connection
@@ -24,6 +24,12 @@ And a [Go program](dynamic.go) that uses the library and the results of the
 above script to run a service. And a client [Go Program](client/client.go)
 
 To run, execute the generate.sh script.
+
+The script creates post-quantum (ML-DSA) keys. This requires nats-server 2.15.4
+or later, nsc 2.16.0 or later, and a `nats` CLI with post-quantum support. For
+classic Ed25519 keys, run `ALG=ed25519 ./generate.sh`. `OUTDIR` changes where
+the files go. For nats-server, nsc and nkeys versions without post-quantum
+support, see the [v0.2.4 examples](https://github.com/synadia-io/callout.go/tree/v0.2.4/examples).
 
 ```bash
 # the script will put things in /tmp/DA

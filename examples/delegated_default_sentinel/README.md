@@ -21,6 +21,12 @@ And a [Go program](delegated_default_sentinel.go) that uses the library and the 
 
 To run, execute the generate.sh script.
 
+The script creates post-quantum (ML-DSA) keys. This requires nats-server 2.15.4
+or later, nsc 2.16.0 or later, and a `nats` CLI with post-quantum support. For
+classic Ed25519 keys, run `ALG=ed25519 ./generate.sh`. `OUTDIR` changes where
+the files go. For nats-server, nsc and nkeys versions without post-quantum
+support, see the [v0.2.4 examples](https://github.com/synadia-io/callout.go/tree/v0.2.4/examples).
+
 ```bash
 # the script will put things in /tmp/DA
 nats-server -c /tmp/DA/server.conf

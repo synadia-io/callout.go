@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -19,7 +18,8 @@ import (
 	"github.com/synadia-io/callout.go"
 )
 
-func loadAndParseKeys(fp string, kind byte) (nkeys.KeyPair, error) {
+// loadKey reads a seed (Ed25519 or ML-DSA) of the given kind
+func loadKey(fp string, kind nkeys.PrefixByte) (nkeys.KeyPair, error) {
 	if fp == "" {
 		return nil, errors.New("key file required")
 	}
@@ -27,12 +27,13 @@ func loadAndParseKeys(fp string, kind byte) (nkeys.KeyPair, error) {
 	if err != nil {
 		return nil, fmt.Errorf("error reading key file: %w", err)
 	}
-	if !bytes.HasPrefix(seed, []byte{'S', kind}) {
-		return nil, fmt.Errorf("key must be a private key")
-	}
 	kp, err := nkeys.FromSeed(seed)
+	clear(seed)
 	if err != nil {
 		return nil, fmt.Errorf("error parsing key: %w", err)
+	}
+	if err := nkeys.CompatibleKeyPair(kp, kind); err != nil {
+		return nil, fmt.Errorf("key must be an %s private key", kind)
 	}
 	return kp, nil
 }
@@ -99,7 +100,7 @@ func main() {
 	flag.StringVar(&operatorKeyFp, "operator-key", "./operator.nk", "key for creating accounts")
 	flag.Parse()
 
-	okp, err := loadAndParseKeys(operatorKeyFp, 'O')
+	okp, err := loadKey(operatorKeyFp, nkeys.PrefixByteOperator)
 	if err != nil {
 		panic(err)
 	}
@@ -120,7 +121,8 @@ func main() {
 	})
 
 	// this creates a new account named as specified returning
-	// the key used to sign users
+	// the key used to sign users. the accounts are Ed25519, which a
+	// post-quantum operator can sign too
 	createAccount := func(name string) (nkeys.KeyPair, error) {
 		kp, err := nkeys.CreateAccount(nkeys.AlgEd25519)
 		if err != nil {
@@ -154,7 +156,7 @@ func main() {
 	accounts := make(map[string]nkeys.KeyPair)
 
 	// load the callout key
-	cKP, err := loadAndParseKeys(calloutKeyFp, 'A')
+	cKP, err := loadKey(calloutKeyFp, nkeys.PrefixByteAccount)
 	if err != nil {
 		panic(fmt.Errorf("error loading callout issuer: %w", err))
 	}
@@ -196,6 +198,9 @@ func main() {
 
 	// start the service
 	_, err = callout.NewAuthorizationService(nc, callout.Authorizer(authorizer), callout.ResponseSignerKey(cKP))
+	if err != nil {
+		panic(fmt.Errorf("error starting the authorization service: %w", err))
+	}
 
 	// don't exit until sigterm
 	quit := make(chan os.Signal, 1)
