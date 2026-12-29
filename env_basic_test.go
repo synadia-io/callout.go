@@ -29,8 +29,8 @@ type BasicEnv struct {
 	akp nkeys.KeyPair
 }
 
-func NewBasicEnv(t testing.TB, dir *nst.TestDir) *BasicEnv {
-	akp, err := nkeys.CreateAccount(nkeys.AlgEd25519)
+func NewBasicEnv(t testing.TB, dir *nst.TestDir, p keyProfile) *BasicEnv {
+	akp, err := nkeys.CreateAccount(p.alg)
 	require.NoError(t, err)
 	return &BasicEnv{
 		t:   t,

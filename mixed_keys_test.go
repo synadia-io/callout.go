@@ -33,8 +33,6 @@ import (
 // signing key of the same post-quantum account, as it would while its users
 // move to post-quantum keys
 func TestMixedSigningKeys(t *testing.T) {
-	requireProfile(t, pqProfile)
-
 	dir := nst.NewTestDir(t, os.TempDir(), "callout_mixed")
 	defer dir.Cleanup()
 

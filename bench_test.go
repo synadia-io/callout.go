@@ -40,7 +40,7 @@ func (bs *BenchSuite) Cleanup() {
 
 func Setup(tb testing.TB, opts ...Option) *BenchSuite {
 	dir := nst.NewTestDir(tb, "", "")
-	env := NewBasicEnv(tb, dir)
+	env := NewBasicEnv(tb, dir, classicProfile)
 
 	ns := nst.NewNatsServer(dir, &nst.Options{
 		ConfigFile: dir.WriteFile("server.conf", env.GetServerConf()),

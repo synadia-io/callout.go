@@ -29,7 +29,7 @@ import (
 )
 
 type DelegatedEnv struct {
-	t           *testing.T
+	t           testing.TB
 	dir         *nst.TestDir
 	auth        authb.Auth
 	aSigningKey string
@@ -43,7 +43,7 @@ type DelegatedEnv struct {
 // NewDelegatedEnv builds its entities with the profile's algorithm: the
 // operator is created with it and the accounts, signing keys and users follow
 // their parent
-func NewDelegatedEnv(t *testing.T, dir *nst.TestDir, p keyProfile) *DelegatedEnv {
+func NewDelegatedEnv(t testing.TB, dir *nst.TestDir, p keyProfile) *DelegatedEnv {
 	// NscProvider shouldn't be used in production (should use the KvProvider) or
 	// simply use Keys.
 	auth, err := authb.NewAuthWithOptions(

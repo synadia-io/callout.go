@@ -52,38 +52,23 @@ type CalloutEnv interface {
 }
 
 func TestBasicEnv(t *testing.T) {
-	cs := NewCalloutSuite(t)
-	cs.env = NewBasicEnv(t, cs.dir)
-	suite.Run(t, cs)
+	runProfiles(t, NewBasicEnv)
 }
 
 func TestBasicAccountEnv(t *testing.T) {
-	cs := NewCalloutSuite(t)
-	cs.env = NewBasicAccountEnv(t, cs.dir)
-	suite.Run(t, cs)
+	runProfiles(t, NewBasicAccountEnv)
 }
 
 func TestBasicEncryptedEnv(t *testing.T) {
-	cs := NewCalloutSuite(t)
-	cs.env = NewBasicEncryptedEnv(t, cs.dir)
-	suite.Run(t, cs)
+	runProfiles(t, NewBasicEncryptedEnv)
 }
 
 func TestDelegatedEnv(t *testing.T) {
-	for _, p := range keyProfiles {
-		t.Run(p.name, func(t *testing.T) {
-			requireProfile(t, p)
-			cs := NewCalloutSuite(t)
-			cs.env = NewDelegatedEnv(t, cs.dir, p)
-			suite.Run(t, cs)
-		})
-	}
+	runProfiles(t, NewDelegatedEnv)
 }
 
 func TestDelegatedKeysEnv(t *testing.T) {
-	cs := NewCalloutSuite(t)
-	cs.env = NewDelegatedKeysEnv(t, cs.dir)
-	suite.Run(t, cs)
+	runProfiles(t, NewDelegatedKeysEnv)
 }
 
 func (s *CalloutSuite) SetupServer(conf []byte) nst.NatsServer {
