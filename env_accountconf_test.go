@@ -24,13 +24,13 @@ import (
 )
 
 type BasicAccountEnv struct {
-	t   *testing.T
+	t   testing.TB
 	dir *nst.TestDir
 	akp nkeys.KeyPair
 }
 
-func NewBasicAccountEnv(t *testing.T, dir *nst.TestDir) *BasicAccountEnv {
-	akp, err := nkeys.CreateAccount(nkeys.AlgEd25519)
+func NewBasicAccountEnv(t testing.TB, dir *nst.TestDir, p keyProfile) *BasicAccountEnv {
+	akp, err := nkeys.CreateAccount(p.alg)
 	require.NoError(t, err)
 	return &BasicAccountEnv{
 		t:   t,

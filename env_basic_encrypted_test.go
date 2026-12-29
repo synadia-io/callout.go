@@ -24,16 +24,16 @@ import (
 )
 
 type BasicEncryptedEnv struct {
-	t    *testing.T
+	t    testing.TB
 	dir  *nst.TestDir
 	akp  nkeys.KeyPair
 	xkey nkeys.KeyPair
 }
 
-func NewBasicEncryptedEnv(t *testing.T, dir *nst.TestDir) *BasicEncryptedEnv {
-	akp, err := nkeys.CreateAccount(nkeys.AlgEd25519)
+func NewBasicEncryptedEnv(t testing.TB, dir *nst.TestDir, p keyProfile) *BasicEncryptedEnv {
+	akp, err := nkeys.CreateAccount(p.alg)
 	require.NoError(t, err)
-	xkey, err := nkeys.CreateCurveKeys(nkeys.AlgX25519)
+	xkey, err := nkeys.CreateCurveKeys(p.xalg)
 	require.NoError(t, err)
 	return &BasicEncryptedEnv{
 		t:    t,

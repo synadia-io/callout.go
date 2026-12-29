@@ -30,9 +30,10 @@ import (
 
 // FIXME: need to handle keys manually
 type DelegatedKeysEnv struct {
-	t    *testing.T
-	dir  *nst.TestDir
-	auth authb.Auth
+	t       testing.TB
+	dir     *nst.TestDir
+	auth    authb.Auth
+	profile keyProfile
 
 	userSigner          string
 	authorizationSigner string
@@ -42,7 +43,7 @@ type DelegatedKeysEnv struct {
 	keys          map[string]*authb.Key
 }
 
-func NewDelegatedKeysEnv(t *testing.T, dir *nst.TestDir) *DelegatedKeysEnv {
+func NewDelegatedKeysEnv(t testing.TB, dir *nst.TestDir, p keyProfile) *DelegatedKeysEnv {
 	// this uses the authb.Auth to build the entities
 	// the option for KeysFn and sign enable to intercept the key creation
 	// so that we have them - the test here will use actual keys to sign
@@ -53,12 +54,14 @@ func NewDelegatedKeysEnv(t *testing.T, dir *nst.TestDir) *DelegatedKeysEnv {
 			fmt.Sprintf("%s/nsc/stores", dir),
 			fmt.Sprintf("%s/nsc/keys", dir),
 		), &authb.Options{
-			KeysFn: func(p nkeys.PrefixByte) (*authb.Key, error) {
-				key, err := authb.KeyForWithAlg(p, nkeys.AlgEd25519)
+			KeysFn: func(prefix nkeys.PrefixByte) (*authb.Key, error) {
+				key, err := authb.KeyForWithAlg(prefix, p.alg)
 				if err != nil {
 					return nil, err
 				}
+				// post-quantum keys are referenced by id or by full public key
 				keys[key.Public] = key
+				keys[key.ID] = key
 				return key, nil
 			},
 			SignFn: func(pub string, data []byte) ([]byte, error) {
@@ -72,10 +75,11 @@ func NewDelegatedKeysEnv(t *testing.T, dir *nst.TestDir) *DelegatedKeysEnv {
 	)
 	require.NoError(t, err)
 	return &DelegatedKeysEnv{
-		t:    t,
-		dir:  dir,
-		auth: auth,
-		keys: keys,
+		t:       t,
+		dir:     dir,
+		auth:    auth,
+		profile: p,
+		keys:    keys,
 	}
 }
 
@@ -120,6 +124,11 @@ func (bc *DelegatedKeysEnv) GetServerConf() []byte {
 	sentinelCreds, err := u.Creds(time.Hour)
 	require.NoError(bc.t, err)
 	bc.sentinelCreds = bc.dir.WriteFile("sentinel.creds", sentinelCreds)
+
+	// the profile's algorithm reached the keys callout signs and verifies with
+	require.Equal(bc.t, bc.profile.alg, nkeys.Algorithm(o.Subject()))
+	require.Equal(bc.t, bc.profile.alg, nkeys.Algorithm(bc.userSigner))
+	require.Equal(bc.t, bc.profile.alg, nkeys.Algorithm(bc.authorizationSigner))
 
 	resolver := nst.ResolverFromAuth(bc.t, o)
 	return resolver.Marshal(bc.t)
@@ -184,5 +193,9 @@ func (bc *DelegatedKeysEnv) ServiceOpts() []Option {
 	skp, ok := bc.keys[bc.authorizationSigner]
 	require.True(bc.t, ok)
 
-	return []Option{ResponseSignerKey(skp.Pair), ResponseSignerIssuer(c.Subject())}
+	return []Option{
+		ResponseSignerKey(skp.Pair),
+		ResponseSignerIssuer(c.Subject()),
+		IssuerKeyResolver(accountKeyResolver(bc.t, bc.GetAccount("A"))),
+	}
 }

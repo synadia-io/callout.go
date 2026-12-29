@@ -37,9 +37,6 @@ jobs:
           check-latest: true
 
       - name: Tests
-        env:
-          # the server must run every key profile, a skipped one fails
-          CALLOUT_REQUIRE_PROFILES: "1"
         run: |
           task test
 

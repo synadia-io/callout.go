@@ -52,38 +52,23 @@ type CalloutEnv interface {
 }
 
 func TestBasicEnv(t *testing.T) {
-	cs := NewCalloutSuite(t)
-	cs.env = NewBasicEnv(t, cs.dir)
-	suite.Run(t, cs)
+	runProfiles(t, NewBasicEnv)
 }
 
 func TestBasicAccountEnv(t *testing.T) {
-	cs := NewCalloutSuite(t)
-	cs.env = NewBasicAccountEnv(t, cs.dir)
-	suite.Run(t, cs)
+	runProfiles(t, NewBasicAccountEnv)
 }
 
 func TestBasicEncryptedEnv(t *testing.T) {
-	cs := NewCalloutSuite(t)
-	cs.env = NewBasicEncryptedEnv(t, cs.dir)
-	suite.Run(t, cs)
+	runProfiles(t, NewBasicEncryptedEnv)
 }
 
 func TestDelegatedEnv(t *testing.T) {
-	for _, p := range keyProfiles {
-		t.Run(p.name, func(t *testing.T) {
-			requireProfile(t, p)
-			cs := NewCalloutSuite(t)
-			cs.env = NewDelegatedEnv(t, cs.dir, p)
-			suite.Run(t, cs)
-		})
-	}
+	runProfiles(t, NewDelegatedEnv)
 }
 
 func TestDelegatedKeysEnv(t *testing.T) {
-	cs := NewCalloutSuite(t)
-	cs.env = NewDelegatedKeysEnv(t, cs.dir)
-	suite.Run(t, cs)
+	runProfiles(t, NewDelegatedKeysEnv)
 }
 
 func (s *CalloutSuite) SetupServer(conf []byte) nst.NatsServer {
@@ -139,8 +124,7 @@ func (s *CalloutSuite) TestEncryptionMismatch() {
 		opts = append(opts, EncryptionKey(kp))
 	}
 	svc, err := NewAuthorizationService(service, opts...)
-	s.NoError(err)
-	s.NotNil(svc)
+	s.Require().NoError(err)
 	defer func() { _ = svc.Stop() }()
 
 	// this should timeout, but shown as Authorization Violation because the service is NOT running due to the mismatch
@@ -216,7 +200,7 @@ func (s *CalloutSuite) TestResponseSignerMustBeAccount() {
 	s.True(errors.Is(err, ErrBadCalloutOption))
 }
 
-func (s *CalloutSuite) RestResponseSignerIssuerMustBeAccount() {
+func (s *CalloutSuite) TestResponseSignerIssuerMustBeAccount() {
 	service := s.getServiceConn()
 	defer service.Close()
 	akp, _ := nkeys.CreateAccount(nkeys.AlgEd25519)
@@ -342,8 +326,7 @@ func (s *CalloutSuite) TestSetupOK() {
 
 	opts := append(s.env.ServiceOpts(), Authorizer(authorizer), Logger(nst.NewNilLogger()))
 	svc, err := NewAuthorizationService(serviceConn, opts...)
-	s.NoError(err)
-	s.NotNil(svc)
+	s.Require().NoError(err)
 	defer func() {
 		_ = svc.Stop()
 	}()
@@ -383,8 +366,7 @@ func (s *CalloutSuite) TestAbortRequest() {
 
 	opts := append(s.env.ServiceOpts(), Authorizer(authorizer), Logger(nst.NewNilLogger()))
 	svc, err := NewAuthorizationService(serviceConn, opts...)
-	s.NoError(err)
-	s.NotNil(svc)
+	s.Require().NoError(err)
 	defer func() {
 		_ = svc.Stop()
 	}()
@@ -448,8 +430,7 @@ func (s *CalloutSuite) TestBadGenerate() {
 		Logger(nst.NewNilLogger()),
 	)
 	svc, err := NewAuthorizationService(serviceConn, opts...)
-	s.NoError(err)
-	s.NotNil(svc)
+	s.Require().NoError(err)
 	defer func() {
 		_ = svc.Stop()
 	}()
@@ -500,8 +481,7 @@ func (s *CalloutSuite) TestBadPermissions() {
 		Logger(nst.NewNilLogger()),
 	)
 	svc, err := NewAuthorizationService(serviceConn, opts...)
-	s.NoError(err)
-	s.NotNil(svc)
+	s.Require().NoError(err)
 	defer func() {
 		_ = svc.Stop()
 	}()
@@ -627,8 +607,7 @@ func (s *CalloutSuite) TestAsyncWorkers() {
 		Logger(nst.NewNilLogger()),
 		AsyncWorkers(5))
 	svc, err := NewAuthorizationService(serviceConn, opts...)
-	s.NoError(err)
-	s.NotNil(svc)
+	s.Require().NoError(err)
 	defer func() {
 		_ = svc.Stop()
 	}()
@@ -663,8 +642,7 @@ func (s *CalloutSuite) TestErrorHandler() {
 		// Logger(nst.NewNilLogger()),
 		ErrCallback(errCb))
 	svc, err := NewAuthorizationService(serviceConn, opts...)
-	s.NoError(err)
-	s.NotNil(svc)
+	s.Require().NoError(err)
 	defer func() {
 		_ = svc.Stop()
 	}()
@@ -700,8 +678,7 @@ func (s *CalloutSuite) TestUserErrorHandler() {
 		Logger(nst.NewNilLogger()),
 		InvalidUser(iuCb))
 	svc, err := NewAuthorizationService(serviceConn, opts...)
-	s.NoError(err)
-	s.NotNil(svc)
+	s.Require().NoError(err)
 	defer func() {
 		_ = svc.Stop()
 	}()

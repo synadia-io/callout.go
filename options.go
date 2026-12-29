@@ -14,9 +14,7 @@
 package callout
 
 import (
-	"bytes"
 	"errors"
-	"strings"
 
 	"github.com/nats-io/jwt/v2"
 	natsserver "github.com/nats-io/nats-server/v2/server"
@@ -71,13 +69,16 @@ func AsyncWorkers(n int) Option {
 // account private key, otherwise an error is returned.
 func ResponseSignerKey(kp nkeys.KeyPair) Option {
 	return func(o *Options) error {
+		// the key must be able to sign
 		seed, err := kp.Seed()
+		clear(seed)
 		if err != nil {
 			return errors.Join(err, ErrBadCalloutOption)
 		}
-		if !bytes.HasPrefix(seed, []byte("SA")) {
+		if err := nkeys.CompatibleKeyPair(kp, nkeys.PrefixByteAccount); err != nil {
 			return errors.Join(
 				errors.New("response signer key must be an account private key"),
+				err,
 				ErrBadCalloutOption,
 			)
 		}
@@ -104,31 +105,48 @@ func ServiceEndpoints(n int) Option {
 	}
 }
 
-// ResponseSignerIssuer configures the issuer for the response signer using an
-// account public key or seed.  Returns an error if the provided key is invalid or
-// not associated with an account.
-func ResponseSignerIssuer(pub string) Option {
+// ResponseSignerIssuer configures the account the response signer key signs
+// for, when that key is one of the account's signing keys. The account is given
+// as its ID, public key or seed, and stored as its ID. Returns an error if the
+// key is invalid or not an account key.
+func ResponseSignerIssuer(key string) Option {
 	return func(o *Options) error {
-		if strings.HasPrefix(pub, "SA") {
-			kp, err := nkeys.FromSeed([]byte(pub))
-			if err != nil {
-				return errors.Join(err, ErrBadCalloutOption)
-			}
-			pub, err = kp.PublicKey()
-			if err != nil {
-				return errors.Join(err, ErrBadCalloutOption)
-			}
-		} else if strings.HasPrefix(pub, "A") {
-			_, err := nkeys.FromPublicKey(pub)
-			if err != nil {
-				return errors.Join(err, ErrBadCalloutOption)
-			}
-		} else {
-			return errors.Join(errors.New("account public key required"), ErrBadCalloutOption)
+		id, err := accountID(key)
+		if err != nil {
+			return errors.Join(err, ErrBadCalloutOption)
 		}
-		o.ResponseSignerIssuer = pub
+		o.ResponseSignerIssuer = id
 		return nil
 	}
+}
+
+var errAccountKeyRequired = errors.New("account id, public key or seed required")
+
+// accountID returns the ID of the account given by its ID, public key or seed:
+// an Ed25519 account's ID is its public key, a post-quantum account's a hash
+func accountID(key string) (string, error) {
+	info, err := nkeys.Inspect(key)
+	if err != nil {
+		return "", err
+	}
+	id := key
+	switch info.Kind {
+	case nkeys.KindPublic:
+		id, err = nkeys.IDFromPublicKey(key)
+	case nkeys.KindSeed:
+		var kp nkeys.KeyPair
+		if kp, err = nkeys.FromSeed([]byte(key)); err == nil {
+			id, err = kp.ID()
+			kp.Wipe()
+		}
+	}
+	if err != nil {
+		return "", err
+	}
+	if !nkeys.IsValidAccountID(id) {
+		return "", errAccountKeyRequired
+	}
+	return id, nil
 }
 
 // IssuerKeyResolver sets a resolver for the full public key of the issuer of
@@ -155,17 +173,16 @@ func InvalidUser(cb InvalidUserCallbackFn) Option {
 // curve seed.  Returns an error for invalid keys.
 func EncryptionKey(kp nkeys.KeyPair) Option {
 	return func(o *Options) error {
-		o.EncryptionKey = kp
+		// the key must be able to decrypt
 		seed, err := kp.Seed()
+		clear(seed)
 		if err != nil {
-			return err
+			return errors.Join(err, ErrBadCalloutOption)
 		}
-		if !strings.HasPrefix(string(seed), "SX") {
-			return errors.Join(
-				errors.New("curve seed required"),
-				ErrBadCalloutOption,
-			)
+		if err := nkeys.CompatibleKeyPair(kp, nkeys.PrefixByteCurve); err != nil {
+			return errors.Join(errors.New("curve seed required"), err, ErrBadCalloutOption)
 		}
+		o.EncryptionKey = kp
 		return nil
 	}
 }
