@@ -29,19 +29,42 @@ import (
 	"github.com/synadia-io/jwt-auth-builder.go/providers/nsc"
 )
 
-// one callout service issues users with both an Ed25519 and an ML-DSA
-// signing key of the same post-quantum account, as it would while its users
-// move to post-quantum keys
+// a callout service issues users with both an Ed25519 and an ML-DSA signing
+// key of one account, and signs its responses with a signing key of the other
+// algorithm than its account's, through ResponseSignerKey and
+// ResponseSignerIssuer. it runs for a post-quantum account, and for a classic
+// one upgraded with post-quantum signing keys, which keeps its Ed25519 id. the
+// operator is post-quantum, as a classical one can't sign an account listing
+// post-quantum signing keys.
 func TestMixedSigningKeys(t *testing.T) {
+	for _, ap := range keyProfiles {
+		t.Run(ap.name, func(t *testing.T) {
+			testMixedSigningKeys(t, ap)
+		})
+	}
+}
+
+func testMixedSigningKeys(t *testing.T, ap keyProfile) {
 	dir := nst.NewTestDir(t, os.TempDir(), "callout_mixed")
 	defer dir.Cleanup()
 
+	// keep the generated keys, so the service can sign with one
+	keys := map[string]*authb.Key{}
 	auth, err := authb.NewAuthWithOptions(
 		nsc.NewNscProvider(
 			fmt.Sprintf("%s/nsc/stores", dir),
 			fmt.Sprintf("%s/nsc/keys", dir),
 		),
-		&authb.Options{Algorithm: &pqProfile.alg},
+		&authb.Options{
+			Algorithm: &pqProfile.alg,
+			KeysWithAlgFn: func(p nkeys.PrefixByte, alg nkeys.Alg) (*authb.Key, error) {
+				k, err := authb.KeyForWithAlg(p, alg)
+				if err == nil {
+					keys[k.ID] = k
+				}
+				return k, err
+			},
+		},
 	)
 	require.NoError(t, err)
 	o, err := auth.Operators().Add("O")
@@ -51,8 +74,9 @@ func TestMixedSigningKeys(t *testing.T) {
 	require.NoError(t, o.SetSystemAccount(sys))
 
 	// the account users are placed in, with a signing key of each algorithm
-	a, err := o.Accounts().Add("A")
+	a, err := o.Accounts().Add("A", authb.AccountOptions{Algorithm: &ap.alg})
 	require.NoError(t, err)
+	require.Equal(t, ap.alg, nkeys.Algorithm(a.Subject()))
 	signingKeys := map[string]string{}
 	for _, p := range keyProfiles {
 		signingKeys[p.name], err = a.ScopedSigningKeys().Add(authb.SigningKeyOptions{Algorithm: &p.alg})
@@ -60,11 +84,18 @@ func TestMixedSigningKeys(t *testing.T) {
 		require.Equal(t, p.alg, nkeys.Algorithm(signingKeys[p.name]))
 	}
 
-	// the callout account
-	c, err := o.Accounts().Add("C")
+	// the callout account, signing responses with a key of the other algorithm
+	c, err := o.Accounts().Add("C", authb.AccountOptions{Algorithm: &ap.alg})
 	require.NoError(t, err)
-	cSigningKey, err := c.ScopedSigningKeys().Add()
+	responseAlg := pqProfile.alg
+	if ap.alg.IsPostQuantum() {
+		responseAlg = classicProfile.alg
+	}
+	cSigningKey, err := c.ScopedSigningKeys().Add(authb.SigningKeyOptions{Algorithm: &responseAlg})
 	require.NoError(t, err)
+	responseKey, ok := keys[cSigningKey]
+	require.True(t, ok)
+	require.Equal(t, responseAlg, responseKey.Pair.Algorithm())
 	service, err := c.Users().Add("auth_user", "")
 	require.NoError(t, err)
 	require.NoError(t, c.SetExternalAuthorizationUser([]interface{}{service}, []interface{}{a}, ""))
@@ -111,9 +142,8 @@ func TestMixedSigningKeys(t *testing.T) {
 	defer serviceConn.Close()
 	svc, err := NewAuthorizationService(serviceConn,
 		Authorizer(authorizer),
-		ResponseSigner(func(claims *jwt.AuthorizationResponseClaims) (string, error) {
-			return c.IssueAuthorizationResponse(claims, cSigningKey)
-		}),
+		ResponseSignerKey(responseKey.Pair),
+		ResponseSignerIssuer(c.Subject()),
 		IssuerKeyResolver(accountKeyResolver(t, a)),
 		InvalidUser(func(_ string, err error) {
 			mu.Lock()
