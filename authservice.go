@@ -350,13 +350,6 @@ func (c *AuthorizationService) decode(
 		)
 		return isEncrypted, nil, wErr
 	}
-	if !bytes.HasPrefix([]byte(arc.Issuer), []byte{'N'}) {
-		wErr := errors.Join(
-			fmt.Errorf("bad request: expected server: %q", arc.Issuer),
-			ErrAbortRequest,
-		)
-		return isEncrypted, nil, wErr
-	}
 	if arc.Issuer != arc.Server.ID {
 		wErr := errors.Join(
 			fmt.Errorf("bad request: issuers don't match: %q != %q", arc.Audience, arc.Server.ID),
